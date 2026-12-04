@@ -4,6 +4,7 @@ import { LOCS } from '../data/locations.js';
 import { xpForLevel, type PowerId } from '../data/items.js';
 import { save, persist, addCoins, addXp, addPower, setGameWon, gameWon, locDone } from '../save.js';
 import type { Game } from './rules.js';
+import { noteWin } from '../review.js';
 
 export interface PlayCfg {
   mode: GameId; loc: number; player: string; opp: string; kind: 'career' | 'quick' | 'tournament' | 'tutorial'; bet: number; title: string;
@@ -36,6 +37,7 @@ export function finishMatch(cfg: PlayCfg, game: Game): Summary {
   addCoins(coins); addXp(xp);
   const st = save.stats; st.games++; if (win) st.wins++; st.pots += pots; st.bestStreak = Math.max(st.bestStreak, streak); st.scratches += me.fouls; st.played[cfg.mode] = (st.played[cfg.mode] ?? 0) + 1;
   persist();
+  if (win && cfg.kind !== 'tutorial') noteWin();
   let unl = 0; for (let i = 0; i < LOCS.length - 1; i++) { if (locDone(i)) unl = i + 1; else break; }
   return { cfg, win, reason: game.reason, rows, xp, coins, levelBefore: lvBefore, xpBefore, xpNextBefore, levelAfter: save.level, xpAfter: save.xp, xpNext: xpForLevel(save.level), pots, streak, stageClear, locClear, reward, unlockedLoc: unl, scores: [game.players[0].score, game.players[1].score], fouls: me.fouls };
 }

@@ -30,3 +30,7 @@ App id: `com.arcadoff.offcarrom`   Developer: Arcadoff (personal account)
 | versionName | versionCode | track | date | notes |
 |---|---|---|---|---|
 | 1.1 | 3 | closed alpha | 2026-11-12 | tester feedback: Rate/Share/Privacy/Terms in Options, new description; sent for review |
+- [x] Production access applied 2026-11-17 (review ~7 days)
+- [x] 2026-11-19: production access approved; production release + 178 countries sent for review (landscape hardware warning ignored on purpose)
+- [x] LIVE on Google Play 2026-11-19: https://play.google.com/store/apps/details?id=com.arcadoff.offcarrom ; AdMob store linked; developer website set
+- 2026-11-19: Perf update (adaptive render resolution for weak phones, e.g. POCO M2) uploaded as versionCode 5 and sent for review.
