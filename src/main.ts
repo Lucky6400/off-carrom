@@ -23,13 +23,15 @@ export function start(canvas: HTMLCanvasElement, wrap: HTMLElement) {
      (pointer positions are rotated back below), so it plays landscape even where the orientation cannot be locked (iOS Safari). */
   const lay = { rot: false, sw: 1, sh: 1, scale: 1, ox: 0, oy: 0, iw: 1 };
   let lw = 0, lh = 0;
+  /* render-resolution cap: weak phones (e.g. POCO M2) cannot fill a full-density canvas at 60 fps, so it starts at 3 and steps down to 2 when frames run slow; the choice is remembered */
+  let rsCap = 3; try { rsCap = Math.max(2, Math.min(4, +(localStorage.getItem('oc_rscap') || 3))); } catch { /* storage blocked */ }
   function resize() {
     const iw = window.innerWidth, ih = Math.max(window.innerHeight, appHeight()); lw = window.innerWidth; lh = window.innerHeight;
     const rot = isTouch() && ih > iw * 1.02 && !location.hash.includes('norot');
     const sw = rot ? ih : iw, sh = rot ? iw : ih;
     const l = rot ? 0 : safeLeft(), r = rot ? 0 : safeRight(), t = rot ? 0 : safeTop(), b = rot ? 0 : safeBottom();
     const fw = +((location.hash.match(/[#:]w=(\d+)/) || [])[1] || 0) /* #w=520 forces the logical width, for testing wide phones */, w = Math.max(MIN_W, Math.min(MAX_W, fw || Math.round((sw / sh) * H))), scale = Math.min(sw / w, sh / H), cw = w * scale, ch = H * scale, ox = (sw - cw) / 2, oy = (sh - ch) / 2;
-    const rs = Math.max(2, Math.min(4, Math.ceil((window.devicePixelRatio || 1) * scale)));
+    const rs = Math.max(2, Math.min(rsCap, Math.ceil((window.devicePixelRatio || 1) * scale)));
     setView(w, rs, Math.max(0, (l - ox) / scale), Math.max(0, (r - ox) / scale), Math.max(0, (t - oy) / scale), Math.max(0, (b - oy) / scale));
     Object.assign(lay, { rot, sw, sh, scale, ox, oy, iw });
     wrap.style.width = sw + 'px'; wrap.style.height = sh + 'px'; wrap.style.transform = rot ? `translate(${iw}px,0) rotate(90deg)` : 'none';
@@ -69,13 +71,15 @@ export function start(canvas: HTMLCanvasElement, wrap: HTMLElement) {
     draw(ctx);
     const L = (window as any).__ovl as any[] | undefined; if (L) { const hits = (window as any).__ovlHits ??= new Set<string>(); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.s === b.s && Math.abs(a.x0 - b.x0) < 0.5 && Math.abs(a.y0 - b.y0) < 0.5) continue; const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); if (ox > 1 && oy > 1.2) hits.add(`${a.s} <> ${b.s}`); } for (const a of L) if (a.x0 < -1 || a.x1 > view.w + 1 || a.y1 > view.h + 1) hits.add(`OFFSCREEN ${a.s}`); (window as any).__ovl = undefined; }
   }
-  let last = performance.now(), insetTick = 0, lastInsets = '';
+  let last = performance.now(), insetTick = 0, lastInsets = '', slowT = 0, slowN = 0;
   function frame(now: number) {
     if ((window as any).__freeze) { last = now; requestAnimationFrame(frame); return; }
     /* system-bar / cutout insets change without any window resize (Android shows and hides the bars on touch), so re-measure them regularly and re-layout when they move */
     if (++insetTick % 15 === 0) { const s = `${safeLeft()}|${safeRight()}|${safeTop()}|${safeBottom()}`; if (s !== lastInsets) { lastInsets = s; resize(); } }
     if (window.innerWidth !== lw || window.innerHeight !== lh) resize();
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const raw = now - last, dt = Math.min(0.05, raw / 1000); last = now;
+    /* adaptive quality: ~1.5 s of frames averaging over 24 ms (and not a hidden-tab hiccup) lowers the render resolution one step */
+    if (raw < 250 && rsCap > 2 && !document.hidden) { slowT += raw; slowN++; if (slowT >= 1500) { if (slowT / slowN > 24) { rsCap--; try { localStorage.setItem('oc_rscap', String(rsCap)); } catch { /* ignore */ } resize(); } slowT = 0; slowN = 0; } } else { slowT = 0; slowN = 0; }
     updateInput(dt); update(dt);
     render();
     endFrame(); requestAnimationFrame(frame);
